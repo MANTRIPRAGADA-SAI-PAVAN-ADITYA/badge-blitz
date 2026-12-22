@@ -1,0 +1,1612 @@
+GET_DDL('VIEW','VW_MIQ_UAT_LEASE')
+create or replace view VW_MIQ_UAT_LEASE(
+	COMP_ID,
+	MARKET,
+	SUBMARKET,
+	PROPERTY_ID,
+	PROPERTY_NAME,
+	PROPERTY_USAGE_TYPE,
+	ADDRESS,
+	CITY,
+	FLOOR_SKEY,
+	SUITE_SKEY,
+	FLOOR_NUMBER,
+	SUITE_NUMBER,
+	SPACE_SIZE,
+	ASKING_RENT_YEARLY,
+	LEASE_SIGNED_DATE,
+	LEASE_START_DATE,
+	LEASE_END_DATE,
+	AREA_LEASED,
+	AREA_LEASED_UOM,
+	COUNTRY,
+	COMPANY_ID,
+	COMPANY_NAME,
+	ROLE,
+	ROLE_ID,
+	TENANT,
+	CONTACT_ID,
+	EMAIL_CONTACT,
+	PHONE_CONTACT,
+	COMP_STATUS,
+	SOURCE_APP_LEASE_COMP_ID,
+	SOURCE_APPLICATION,
+	CREATED_BY,
+	CREATED_ON,
+	UPDATED_BY,
+	UPDATED_ON,
+	SPACE_SIZE_UOM,
+	OFFICE_AREA,
+	PROPERTY_SIZE,
+	AREA_LEASED_INDICATOR_FLAG,
+	LEASE_TYPE,
+	LEASE_SUB_TYPE,
+	PROPERTY_USAGE_SUBTYPE,
+	GRADE,
+	SIGNED_DATE_INDICATOR_FLAG,
+	START_DATE_INDICATOR_FLAG,
+	OCCUPANCY_DATE,
+	LEASE_TERM,
+	LEASE_TERM_UOM,
+	ASKING_RENT_YEARLY_UOM,
+	BASE_RENT_YEARLY,
+	BASE_RENT_YEARLY_UOM,
+	EFFECTIVE_RENT_YEARLY,
+	EFFECTIVE_RENT_YEARLY_UOM,
+	OUTGOINGS,
+	OUTGOINGS_UM,
+	TENANCY_STATUS,
+	LESSOR,
+	LISTING_AGENCY,
+	TENANT_AGENCY,
+	CITY_COMPANY,
+	LOCATION_ID,
+	FIRST_NAME,
+	LAST_NAME,
+	STREET_NAME,
+	STATE,
+	POSTAL_CODE,
+	DISTRICT,
+	CONFIDENTIALITY,
+	STREET_NO,
+	SUBURB,
+	CBD_PRECINCT,
+	WHOLE_FLOOR,
+	HANDOVER_CONDITION,
+	RATE_TYPE,
+	LISTING_AGENTS,
+	ADDRESS_COMPANY,
+	TENANT_AGENTS,
+	END_DATE_INDICATOR_FLAG,
+	LEASE_TERM_INDICATOR_FLAG,
+	ASKING_RENT_YEARLY_INDICATOR_FLAG,
+	EFFECTIVE_RENT_YEARLY_INDICATOR_FLAG,
+	OPEX_INDICATOR_FLAG,
+	DAYS_ON_MARKET,
+	ASKING_RENT_PER_SQM,
+	ASKING_RENT_PER_SQM_UOM,
+	RENT_PER_SQM,
+	RENT_PER_SQM_UOM,
+	RENT_REVIEW_DATE,
+	RENT_REVIEW_FREQUENCY,
+	RENT_REVIEW_PROVISIONS,
+	PERCENTAGE,
+	FREE_RENT_MONTHS,
+	FREE_RENT_MONTHS_INDICATOR_FLAG,
+	INCENTIVE_PERCENT,
+	INCENTIVE_PERCENT_INDICATOR_FLAG,
+	OTHER_CONCESSIONS,
+	OPTION_NOTES,
+	PARKING_SPACE_COUNT,
+	RESERVED_PARKING_SPACE_COUNT,
+	RESERVED_PARKING_SPACE_COST,
+	RESERVED_PARKING_SPACE_COST_UOM,
+	OWNER_OCCUPIED,
+	VACANT,
+	PRIOR_LOCATION,
+	PRIOR_LOCATION_SIZE,
+	TENANT_MOTIVATION,
+	EMPLOYEE_COUNT,
+	TENANT_NAICS,
+	LOCATION_NAME,
+	TYPE,
+	VALUE,
+	VALUE_UOM,
+	PRIME_PROPERTY,
+	SPACE_USE_NAICS
+) as
+WITH cte_company_contact AS (
+    with ctecc as (
+        SELECT
+            DISTINCT dpl_1.edp_lease_arrangement_skey AS edp_lease_skey,
+            case
+                WHEN dpr.party_role_type_desc = 'Lessee'::text THEN LISTAGG(distinct do2.organization_name, ' | '::text)
+                ELSE NULL::text
+            END AS Tenant,
+            case
+                WHEN dpr.party_role_type_desc = 'Lessor'::text THEN LISTAGG(distinct do2.organization_name, ' | '::text)
+                ELSE NULL::text
+            END AS Lessor,
+            case
+                WHEN dpr.party_role_type_desc = 'Listing Representative'::text THEN LISTAGG(distinct do2.organization_name, ' | '::text)
+                ELSE NULL::text
+            END AS Listing_Agency,
+            case
+                WHEN dpr.party_role_type_desc = 'Lessee Representative'::text THEN LISTAGG(distinct do2.organization_name, ' | '::text)
+                ELSE NULL::text
+            END AS Tenant_Agency
+        FROM
+            UAT_APAC_EDPDM_DB.DATA.dim_property_lease dpl_1
+            JOIN UAT_APAC_EDPDM_DB.DATA.fact_availability_arrangement_party_role fpr ON fpr.dim_property_lease_skey = dpl_1.dim_property_lease_skey
+            AND fpr.transaction_f::text IS DISTINCT
+        FROM
+            'D'::text
+            JOIN UAT_APAC_EDPDM_DB.DATA.dim_party_role dpr ON dpr.dim_party_role_skey = fpr.dim_party_role_skey
+            LEFT JOIN UAT_APAC_EDPDM_DB.DATA.dim_organization do2 ON do2.dim_organization_skey = fpr.dim_organization_skey
+            AND do2.transaction_f::text IS DISTINCT
+        FROM
+            'D'::text
+        WHERE
+            dpl_1.transaction_f::text IS DISTINCT
+        FROM
+            'D'::text
+          --  AND dpr.party_role_type_desc in ('Lessee','Lessor','Listing Representative','Lessee Representative')
+        GROUP BY
+            dpl_1.edp_lease_arrangement_skey,
+            dpr.party_role_type_desc
+    )
+    SELECT
+        DISTINCT dpl_1.edp_lease_arrangement_skey AS edp_lease_skey,
+        LISTAGG(
+            distinct do2.edp_party_organization_skey::text,
+            ' | '::text
+        ) AS company_ID,
+        LISTAGG(
+            distinct coalesce (
+                drli.ref_lookup_item_country_preferred_desc,
+                dpr.party_role_type_desc
+            ),
+            ' | '::text
+        ) AS Role,
+		LISTAGG(DISTINCT COALESCE(drli.ref_lookup_item_skey, dpr.PARTY_ROLE_TYPE_SKEY), ' | '::text) AS ROLE_ID,
+        LISTAGG(distinct do2.organization_name, ' | '::text) AS Name_Company,
+        LISTAGG(distinct dol.location_desc, ' | '::text) AS Location_Company,
+        max(cc.Tenant) as Tenant,
+        max(cc.Lessor) as Lessor,
+        max(cc.Listing_Agency) as Listing_Agency,
+        max(cc.Tenant_Agency) as Tenant_Agency,
+        LISTAGG(
+            distinct di.edp_party_individual_skey::text,
+            ' | '::text
+        ) AS contact_ID,
+        LISTAGG(distinct di.first_name, ' | '::text) AS First_Name,
+        LISTAGG(distinct di.last_name, ' | '::text) AS Last_Name,
+        LISTAGG(
+            distinct di.party_individual_display_name,
+            ' | '::text
+        ) AS Name_Contact,
+        LISTAGG(distinct di.work_email, ' | '::text) AS Email_Contact,
+        replace(
+            translate(
+                LISTAGG(
+                    distinct coalesce (di.mobile_phone_number, di.business_phone_number),
+                    ' | '::text
+                ),
+                'x',
+                ''
+            ),
+            ' ',
+            ''
+        ) AS Phone_Contact,
+        LISTAGG(
+            distinct do2.organization_industry_classification_desc,
+            ' | '::text
+        ) AS NAICS_Code,
+        LISTAGG(distinct do2.organization_city, ' | '::text) AS City_Company,
+        LISTAGG(
+            distinct dol.edp_location_skey::text,
+            ' | '::text
+        ) AS Location_ID,
+        LISTAGG(
+            distinct do2.organization_location_desc,
+            ' | '::text
+        ) AS Location_Name,
+        LISTAGG(
+            distinct CASE
+                WHEN dpr.party_role_type_desc = 'Listing Representative' THEN di.party_individual_display_name
+            END,
+            ' | '::text
+        ) AS Listing_Agents,
+        LISTAGG(
+            distinct CASE
+                WHEN dpr.party_role_type_desc = 'Lessee Representative' THEN di.party_individual_display_name
+            END,
+            ' | '::text
+        ) AS Tenant_Agents,
+        LISTAGG(
+            distinct TRIM(
+                REGEXP_REPLACE(
+                    CONCAT(
+                        COALESCE(dol.street_number_1, ' '),
+                        ' ',
+                        COALESCE(dol.street_number_2, ' '),
+                        ' ',
+                        COALESCE(dol.pre_street_direction_name, ' '),
+                        ' ',
+                        COALESCE(dol.street_name_pre_type, ' '),
+                        ' ',
+                        COALESCE(dol.street_name, ' '),
+                        ' ',
+                        COALESCE(dol.street_type, ' '),
+                        ' ',
+                        COALESCE(dol.post_street_direction_name, ' ')
+                    ),
+                    ' +',
+                    ' '
+                )
+            ),
+            ' | '::text
+        ) AS Address_Company
+    FROM
+        UAT_APAC_EDPDM_DB.DATA.dim_property_lease dpl_1
+        JOIN UAT_APAC_EDPDM_DB.DATA.fact_availability_arrangement_party_role fpr ON fpr.dim_property_lease_skey = dpl_1.dim_property_lease_skey
+        AND fpr.transaction_f::text IS DISTINCT
+    FROM
+        'D'::text
+        JOIN UAT_APAC_EDPDM_DB.DATA.dim_party_role dpr ON dpr.dim_party_role_skey = fpr.dim_party_role_skey
+        AND dpr.transaction_f::text IS DISTINCT
+    FROM
+        'D'::text
+        LEFT JOIN UAT_APAC_EDPDM_DB.DATA.dim_organization do2 ON do2.dim_organization_skey = fpr.dim_organization_skey
+        AND do2.transaction_f::text IS DISTINCT
+    FROM
+        'D'::text
+        LEFT JOIN UAT_APAC_EDPDM_DB.DATA.dim_individual di ON di.dim_individual_skey = fpr.dim_property_organization_role_contact_skey
+        AND di.transaction_f::text IS DISTINCT
+    FROM
+        'D'::text
+        LEFT JOIN UAT_APAC_EDPDM_DB.DATA.dim_organization_location dol on dol.edp_party_organization_skey = do2.edp_party_organization_skey
+        and dol.dim_organization_location_skey = fpr.dim_organization_location_skey
+        and dol.transaction_f is distinct
+    from
+        'D'
+        LEFT JOIN UAT_APAC_EDPDM_DB.DATA.dim_ref_lookup_item drli on drli.ref_lookup_item_skey = dpr.party_role_type_skey
+        and drli.transaction_f is distinct
+    from
+        'D'
+        and drli.ref_lookup_item_field_catrgory_name = 'Lease Comp Party Roles'
+        and drli.dim_country_skey = dpl_1.dim_country_skey
+        LEFT JOIN ctecc cc on cc.edp_lease_skey = dpl_1.edp_lease_arrangement_skey
+    WHERE
+        dpl_1.transaction_f::text IS DISTINCT
+    FROM
+        'D'::text
+    GROUP BY
+        dpl_1.edp_lease_arrangement_skey
+),
+q2 as (
+    select
+        dpl.edp_lease_arrangement_skey,
+		dpf.dim_property_floor_skey AS floor_skey,
+		dps.dim_property_suite_skey AS suite_skey,
+        LISTAGG(distinct dpf.floor_number, ' | '::text) as floor_number,
+        LISTAGG(distinct dps.suite_number, ' | '::text) as suite_number,
+        LISTAGG(
+            distinct fpl.arrangement_space_area::text,
+            ' | '::text
+        ) as space_size,
+        LISTAGG(
+            distinct fpl.arrangement_space_area_uom,
+            ' | '::text
+        ) as space_size_uom,
+        LISTAGG(
+            distinct dpsa.edp_property_space_availability_skey::text,
+            ' | '::text
+        ) as availability_id,
+        LISTAGG(distinct fpsa.full_floor_f, ' | '::text) as whole_floor,
+        LISTAGG(
+            distinct fpsa.space_condition_type_desc,
+            ' | '::text
+        ) as handover_condition
+    from
+        UAT_APAC_EDPDM_DB.DATA.dim_property_lease dpl
+        inner join UAT_APAC_EDPDM_DB.DATA.fact_property_lease fpl on dpl.dim_property_lease_skey = fpl.dim_property_lease_skey
+        and fpl.transaction_f is distinct
+    from
+        'D'
+        LEFT JOIN UAT_APAC_EDPDM_DB.DATA.dim_property_floor dpf on dpf.dim_property_floor_skey = fpl.dim_property_floor_skey
+        and dpf.transaction_f is distinct
+    from
+        'D'
+        LEFT JOIN UAT_APAC_EDPDM_DB.DATA.dim_property_suite dps on dps.dim_property_suite_skey = fpl.dim_property_suite_skey
+        and dps.transaction_f is distinct
+    from
+        'D'
+        LEFT JOIN UAT_APAC_EDPDM_DB.DATA.fact_property_space_availability fpsa on fpsa.dim_property_lease_skey = dpl.dim_property_lease_skey
+        and fpsa.transaction_f::text IS DISTINCT
+    FROM
+        'D'::text
+        LEFT JOIN UAT_APAC_EDPDM_DB.DATA.dim_property_space_availability dpsa on dpsa.dim_property_space_availability_skey = fpsa.dim_property_space_availability_skey
+        and dpsa.transaction_f::text IS DISTINCT
+    FROM
+        'D'::text
+    group by
+        dpl.edp_lease_arrangement_skey,dpf.dim_property_floor_skey,dps.dim_property_suite_skey 
+),
+ctaddress as (
+    select
+        dpl.edp_lease_arrangement_skey,
+        pa.address_line1,
+        trim(
+            regexp_replace(
+                concat(
+                    coalesce(pa.street_number_1, ' '),
+                    ' ',
+                    coalesce(pa.street_number_2, ' '),
+                    ' ',
+                    coalesce(pa.pre_street_direction_name, ' '),
+                    ' ',
+                    coalesce(pa.street_name_pre_type, ' '),
+                    ' ',
+                    coalesce(pa.street_name, ' '),
+                    ' ',
+                    coalesce(pa.street_type, ' '),
+                    ' ',
+                    coalesce(pa.post_street_direction_name, ' ')
+                ),
+                ' +',
+                ' '
+            )
+        ) as address
+    from
+        UAT_APAC_EDPDM_DB.DATA.dim_property_building pa
+        join UAT_APAC_EDPDM_DB.DATA.fact_property_building_lease fpbl on fpbl.dim_property_building_skey = pa.dim_property_building_skey
+        and fpbl.transaction_f is distinct
+    from
+        'D'
+        join UAT_APAC_EDPDM_DB.DATA.dim_property_lease dpl on dpl.dim_property_lease_skey = fpbl.dim_property_lease_skey
+        and dpl.transaction_f is distinct
+    from
+        'D'
+    where
+        pa.transaction_f is distinct
+    from
+        'D'
+),
+q_option as (
+    select
+        dpl.edp_lease_arrangement_skey,
+        LISTAGG(
+            distinct fplo.dim_arrangement_option_start_date::text,
+            ' | '::text
+        ) as rent_review_date,
+        LISTAGG(distinct fplo.option_occurance, ' | '::text) as rent_review_frequency,
+        LISTAGG(
+            distinct fplo.arrangement_option_type_desc,
+            ' | '::text
+        ) as rent_review_provisions,
+        LISTAGG(
+            distinct fplo.arrangement_option_percentage::text,
+            ' | '::text
+        ) as option_percentage
+    from
+        UAT_APAC_EDPDM_DB.DATA.dim_property_lease dpl
+        inner join UAT_APAC_EDPDM_DB.DATA.fact_property_lease_option fplo on fplo.dim_property_lease_skey = dpl.dim_property_lease_skey
+        and fplo.transaction_f is distinct
+    from
+        'D'
+    where
+        dpl.transaction_f is distinct
+    from
+        'D'
+    group by
+        dpl.edp_lease_arrangement_skey
+),
+ct_measurement as (
+    select
+        dpb.dim_property_building_skey,
+        fpm.property_element_type_desc as property_type,
+        LISTAGG(
+            distinct fpm.property_measurement_size,
+            ' | '::text
+        ) as property_value,
+        LISTAGG(
+            distinct fpm.property_measurement_size_uom,
+            ' | '::text
+        ) as property_value_uom
+    from
+        UAT_APAC_EDPDM_DB.DATA.dim_property_building dpb
+        inner join UAT_APAC_EDPDM_DB.DATA.fact_property_measurement fpm on fpm.dim_property_building_skey = dpb.dim_property_building_skey
+        and fpm.transaction_f is distinct
+    from
+        'D'
+    where
+        dpb.transaction_f is distinct
+    from
+        'D'
+    group by
+        all
+),
+q_parking as (
+    select
+        dpl.edp_lease_arrangement_skey,
+        LISTAGG(
+            distinct fplp.number_parking_space::text,
+            ' | '::text
+        ) as parking_space_count
+    from
+        UAT_APAC_EDPDM_DB.DATA.dim_property_lease dpl
+        inner join UAT_APAC_EDPDM_DB.DATA.fact_property_lease_parking fplp on fplp.dim_property_lease_skey = dpl.dim_property_lease_skey
+        and fplp.transaction_f is distinct
+    from
+        'D'
+    where
+        dpl.transaction_f is distinct
+    from
+        'D'
+    group by
+        dpl.edp_lease_arrangement_skey
+)
+select
+    dpl.edp_lease_arrangement_skey AS COMP_ID,
+    trim(dpu.property_market_desc) AS MARKET,
+    trim(dpu.property_sub_market_desc) AS SUBMARKET,
+    dpb.edp_property_building_skey PROPERTY_ID,
+    trim(dpb.property_building_name) AS PROPERTY_NAME,
+    dpu.property_usage_type_desc AS PROPERTY_USAGE_TYPE,
+    case
+        when length(cta.address) > 0 then coalesce(cta.address, cta.address_line1)
+        else cta.address_line1
+    end as ADDRESS,
+    dpb.city_name as CITY,
+	q2.floor_skey,
+	q2.suite_skey,
+    q2.floor_number,
+    q2.suite_number,
+    q2.space_size AS SPACE_SIZE,
+    fpbl.asking_rent_yearly,
+    dd2.date_actual as LEASE_SIGNED_DATE,
+    dd1.date_actual as LEASE_START_DATE,
+    dd.date_actual as LEASE_END_DATE,
+    fpbl.total_leased_space as AREA_LEASED,
+    fpbl.total_leased_space_uom as AREA_LEASED_UOM,
+    trim(dc.country_name) AS COUNTRY,
+    ccc.company_ID AS COMPANY_ID,
+    ccc.Name_Company AS COMPANY_NAME,
+    ccc.Role AS ROLE,
+	ccc.ROLE_ID AS ROLE_ID,
+    ccc.Tenant AS TENANT,
+    ccc.contact_ID AS CONTACT_ID,
+    ccc.Email_Contact,
+    ccc.Phone_Contact,
+    fpbl.arrangement_status_desc AS COMP_STATUS -- Source / Audit
+,
+    dpl.source_id AS SOURCE_APP_LEASE_COMP_ID,
+    dpl.DATA_LINEAGE AS SOURCE_APPLICATION,
+    fpbl.source_create_by AS CREATED_BY,
+    fpbl.source_create_ts AS CREATED_ON,
+    fpbl.source_modified_by AS UPDATED_BY,
+    fpbl.source_modified_ts AS UPDATED_ON -- Space
+,
+    q2.space_size_uom AS SPACE_SIZE_UOM,
+    fpbl.available_office_area AS OFFICE_AREA,
+    dpb.net_rentable_area AS PROPERTY_SIZE,
+    fpbl.total_leased_space_estimated_f AS AREA_LEASED_INDICATOR_FLAG -- Lease Classification
+,
+    fpbl.lease_activity_type_desc AS LEASE_TYPE,
+    fpbl.lease_arrangement_type_desc AS LEASE_SUB_TYPE,
+    dpu.property_usage_sub_type_desc AS PROPERTY_USAGE_SUBTYPE,
+    dpu.PROPERTY_CLASS_TYPE_DESC AS GRADE -- Date Indicator Flags
+,
+    fpbl.arrangement_signed_date_estimated_f AS SIGNED_DATE_INDICATOR_FLAG,
+    fpbl.arrangement_start_date_estimated_f AS START_DATE_INDICATOR_FLAG,
+    dd3.date_actual AS OCCUPANCY_DATE -- Lease Terms
+,
+    fpbl.LEASE_TERM,
+    fpbl.LEASE_TERM_UOM -- Rent
+,
+    fpbl.ASKING_RENT_YEARLY_UOM,
+    fpbl.base_rent_yearly AS BASE_RENT_YEARLY,
+    fpbl.base_rent_yearly_uom AS BASE_RENT_YEARLY_UOM,
+    fpbl.effective_rent_yearly AS EFFECTIVE_RENT_YEARLY,
+    fpbl.effective_rent_yearly_uom AS EFFECTIVE_RENT_YEARLY_UOM -- Outgoings
+,
+    fpbl.operating_expense AS OUTGOINGS,
+    fpbl.operating_expense_uom AS OUTGOINGS_UM -- Tenant Details
+,
+    fpbl.tenant_status_type_desc as TENANCY_STATUS --dpb.property_tenancy_type_desc AS TENANCY_STATUS
+    -- Party Roles
+,
+    ccc.Lessor,
+    ccc.Listing_Agency AS LISTING_AGENCY,
+    ccc.Tenant_Agency AS TENANT_AGENCY -- Company / Contact Details
+,
+    ccc.City_Company,
+    ccc.Location_ID,
+	ccc.First_Name,
+    ccc.Last_Name -- Property Address Components
+,
+    dpb.street_name AS STREET_NAME,
+    dpb.state AS STATE,
+    dpb.postal_code AS POSTAL_CODE,
+    dpu.property_district_desc AS DISTRICT,
+    fpbl.confidentiality_f AS CONFIDENTIALITY,
+    dpb.street_number_1 AS STREET_NO,
+    dpb.suburb_name AS SUBURB,
+    CAST(NULL AS VARCHAR) AS CBD_PRECINCT,
+    q2.whole_floor AS WHOLE_FLOOR,
+    q2.handover_condition AS HANDOVER_CONDITION,
+    fpbl.lease_arrangement_type_desc AS RATE_TYPE,
+    ccc.Listing_Agents AS LISTING_AGENTS,
+    ccc.Address_Company AS ADDRESS_COMPANY,
+    ccc.Tenant_Agents AS TENANT_AGENTS ,
+    fpbl.arrangement_end_date_estimated_f AS END_DATE_INDICATOR_FLAG,
+    fpbl.lease_term_estimated_f AS LEASE_TERM_INDICATOR_FLAG,
+    fpbl.asking_rent_yearly_estimated_f AS ASKING_RENT_YEARLY_INDICATOR_FLAG,
+    fpbl.effective_rent_yearly_estimated_f AS EFFECTIVE_RENT_YEARLY_INDICATOR_FLAG,
+    fpbl.operating_expenses_estimated_f AS OPEX_INDICATOR_FLAG,
+    fpbl.number_of_days_in_market AS DAYS_ON_MARKET,
+    fpbl.asking_rent_per_area_value AS ASKING_RENT_PER_SQM,
+    fpbl.asking_rent_per_area_value_uom_desc AS ASKING_RENT_PER_SQM_UOM,
+    fpbl.base_rent_per_area_value AS RENT_PER_SQM,
+    fpbl.base_rent_per_area_value_uom_desc AS RENT_PER_SQM_UOM,
+    qo.rent_review_date AS RENT_REVIEW_DATE,
+    qo.rent_review_frequency AS RENT_REVIEW_FREQUENCY,
+    qo.rent_review_provisions AS RENT_REVIEW_PROVISIONS,
+    qo.option_percentage AS PERCENTAGE,
+    fpbl.number_of_month_free_rent AS FREE_RENT_MONTHS,
+    fpbl.number_of_month_free_rent_estimated_f AS FREE_RENT_MONTHS_INDICATOR_FLAG,
+    fpbl.tenant_improvement_allowance_percent AS INCENTIVE_PERCENT,
+    fpbl.tenant_improvement_allowance_percent_estimated_f AS INCENTIVE_PERCENT_INDICATOR_FLAG,
+    fpbl.other_concessions AS OTHER_CONCESSIONS,
+    dpl.option_notes AS OPTION_NOTES,
+    qp.parking_space_count AS PARKING_SPACE_COUNT,
+    fpbl.reserved_parking_spaces AS RESERVED_PARKING_SPACE_COUNT,
+    fpbl.cost_per_reserved_parking_space AS RESERVED_PARKING_SPACE_COST,
+    fpbl.cost_per_reserved_parking_space_uom AS RESERVED_PARKING_SPACE_COST_UOM,
+    fpbl.owner_occupied_f AS OWNER_OCCUPIED,
+    fpbl.vacant_f AS VACANT,
+    fpbl.prior_location_desc AS PRIOR_LOCATION,
+    fpbl.prior_location_area AS PRIOR_LOCATION_SIZE,
+    fpbl.lease_arrangement_reason_type_desc AS TENANT_MOTIVATION,
+    fpbl.total_employee_at_current_location AS EMPLOYEE_COUNT,
+    ccc.NAICS_Code AS TENANT_NAICS,
+    ccc.Location_Name AS LOCATION_NAME,
+    ctm.property_type AS TYPE,
+    ctm.property_value AS VALUE,
+    ctm.property_value_uom AS VALUE_UOM,
+    fpbl.prime_property_f AS PRIME_PROPERTY,
+    ccc.NAICS_Code AS SPACE_USE_NAICS
+from
+    UAT_APAC_EDPDM_DB.DATA.fact_property_building_lease fpbl
+    join UAT_APAC_EDPDM_DB.DATA.dim_property_lease dpl on dpl.dim_property_lease_skey = fpbl.dim_property_lease_skey
+    and dpl.transaction_f is distinct
+from
+    'D'
+    join UAT_APAC_EDPDM_DB.DATA.dim_property_building dpb on dpb.dim_property_building_skey = fpbl.dim_property_building_skey
+    and dpb.transaction_f is distinct
+from
+    'D'
+    join UAT_APAC_EDPDM_DB.DATA.dim_property_usage dpu ON dpu.dim_property_usage_skey = fpbl.dim_property_usage_skey
+    AND dpu.transaction_f is distinct
+from
+    'D'
+    left join UAT_APAC_EDPDM_DB.DATA.dim_date dd ON dd.date_skey = fpbl.dim_arrangement_end_date_skey
+    left join UAT_APAC_EDPDM_DB.DATA.dim_date dd1 ON dd1.date_skey = fpbl.dim_arrangement_start_date_skey
+    left join UAT_APAC_EDPDM_DB.DATA.dim_date dd2 ON dd2.date_skey = fpbl.dim_arrangement_signed_date_skey
+    left join UAT_APAC_EDPDM_DB.DATA.dim_date dd3 ON dd3.date_skey = fpbl.DIM_OCCUPANCY_DATE_SKEY
+    left join UAT_APAC_EDPDM_DB.DATA.dim_country dc ON dc.dim_country_skey = dpb.dim_country_skey
+    left join ctaddress cta ON cta.edp_lease_arrangement_skey = dpl.edp_lease_arrangement_skey
+    LEFT JOIN q2 ON q2.edp_lease_arrangement_skey = dpl.edp_lease_arrangement_skey
+    left join cte_company_contact ccc ON ccc.edp_lease_skey = dpl.edp_lease_arrangement_skey
+    LEFT JOIN q_option qo ON qo.edp_lease_arrangement_skey = dpl.edp_lease_arrangement_skey
+    LEFT JOIN ct_measurement ctm ON ctm.dim_property_building_skey = dpb.dim_property_building_skey
+    LEFT JOIN q_parking qp ON qp.edp_lease_arrangement_skey = dpl.edp_lease_arrangement_skey
+where
+    fpbl.transaction_f is distinct
+from
+    'D'
+    and (dpb.dim_country_skey in (14, 159))
+	AND dpb.edp_property_building_skey IN (SELECT DISTINCT PROPERTY_ID FROM UAT_PACIFICDM_DB.ATLAS.VW_MIQ_UAT_PROPERTY) 
+    --AND dd.date_actual >= '2025-07-01'
+    ;
+create or replace view VW_MIQ_UAT_PROPERTY(
+	PROPERTY_ID,
+	PROPERTY_NAME,
+	PROPERTY_STATUS,
+	VALUE,
+	VALUE_UOM,
+	TYPE_MEASUREMENT,
+	NET_RENTABLE_AREA,
+	NET_RENTABLE_AREA_UOM,
+	COMMON_FLOOR_SIZE,
+	COMMON_FLOOR_SIZE_UOM,
+	TOTAL_LAND_AREA,
+	TOTAL_LAND_AREA_UOM,
+	GRADE,
+	TYPE,
+	PRIMARY,
+	SUBTYPE,
+	STREET_NUMBER,
+	CITY,
+	STATE,
+	COUNTRY,
+	POSTAL_CODE,
+	LATITUDE,
+	LONGITUDE,
+	PROPERTY_DESCRIPTION,
+	MARKET,
+	SUBMARKET,
+	ADDRESS,
+	AMENITIES,
+	RATING_LEVEL,
+	RATING_CATEGORY,
+	RATING_TYPE,
+	EXTERNAL_RATING_COMMENT,
+	RATING_DATE,
+	STREET_NAME,
+	STREET_TYPE,
+	CREATED_ON,
+	CREATED_BY,
+	UPDATED_BY,
+	UPDATED_ON,
+	OPERATING_EXPENSE_AMOUNT,
+	OPERATING_EXPENSE_AMOUNT_UOM,
+	SOURCE_APPLICATION,
+	NUMBER_OF_LEVELS,
+	GROSS_AREA,
+	GROSS_AREA_UOM,
+	TOTAL_AVAILABLE_SPACE,
+	TOTAL_AVAILABLE_SPACE_UOM,
+	ROLE,
+	ROLE_ID,
+	DISTRICT,
+	DIVISION,
+	LOCATION_ID,
+	LOCATION_NAME,
+	COMPANY_NAME,
+	COMPANY_ID,
+	CONTACT_PHONE,
+	CONTACT_NAME,
+	CONTACT_ID,
+	EMAIL_CONTACT,
+	FIRST_NAME,
+	LAST_NAME,
+	NO_OF_ONSITE_CAR_SPACES,
+	CAR_PARK_DETAILS,
+	LOCATION_DESCRIPTION,
+	CBD_PRECINCT,
+	NUMBER_OF_ONSITE_CAR_SPACE,
+	LANDLORD_REP_LEASING,
+	LISTING_AGENT,
+	DIGITAL_ADDRESS,
+	ZONING_CODE,
+	YEAR_REFURBISHED,
+	YEAR_BUILT,
+	DA_STATUS,
+	OWNER_OCCUPIED,
+	SUBURB,
+	HEADLINE,
+	ESTIMATED_COMPLETION_DATE,
+	OPERATING_EXPENSE_COMMENT
+) as
+WITH cte_property_usage AS (
+    SELECT
+        edp_property_building_skey AS edp_property_skey,
+        pu.property_market_desc AS property_market_desc,
+        pu.property_sub_market_desc AS property_sub_market_desc,
+        pu.property_usage_type_desc AS property_usage_type_desc,
+        pu.property_usage_sub_type_desc AS property_usage_sub_type_desc,
+        pu.total_available_surface_area,
+        pu.total_available_surface_area_uom,
+        pu.GRADE
+    FROM (
+        SELECT DISTINCT
+            edp_property_building_skey,
+            dpu.property_market_desc,
+            dpu.property_sub_market_desc,
+            dpu.property_usage_type_desc AS property_usage_type_desc,
+            dpu.PROPERTY_CLASS_TYPE_DESC AS GRADE,
+            COALESCE(drli.ref_lookup_item_country_preferred_desc, dpu.property_usage_sub_type_desc) AS property_usage_sub_type_desc,
+            dpu.total_available_surface_area,
+            dpu.total_available_surface_area_uom
+        FROM UAT_APAC_EDPDM_DB.DATA.dim_property_building dpb
+        JOIN UAT_APAC_EDPDM_DB.DATA.dim_country dc
+            ON dc.dim_country_skey = dpb.dim_country_skey
+        LEFT JOIN UAT_APAC_EDPDM_DB.DATA.fact_property fp
+            ON fp.dim_property_building_skey = dpb.dim_property_building_skey
+           AND fp.transaction_f::text IS DISTINCT FROM 'D'::text
+        JOIN UAT_APAC_EDPDM_DB.DATA.dim_property_usage dpu
+            ON dpu.dim_property_usage_skey = fp.dim_property_usage_skey
+           AND dpu.transaction_f::text IS DISTINCT FROM 'D'::text
+        LEFT JOIN UAT_APAC_EDPDM_DB.DATA.dim_ref_lookup_item drli
+            ON drli.ref_lookup_item_skey = dpu.property_usage_sub_type_skey
+           AND drli.dim_country_skey = dpb.dim_country_skey
+        WHERE dpb.transaction_f::text IS DISTINCT FROM 'D'::text
+    ) pu
+),
+cte_address AS (
+    SELECT
+        dpb.edp_property_building_skey,
+        TRIM(REGEXP_REPLACE(CONCAT(
+            COALESCE(dpb.street_number_1, ' '), ' ',
+            COALESCE(dpb.street_number_2, ' '), ' ',
+            COALESCE(dpb.pre_street_direction_name, ' '), ' ',
+            COALESCE(dpb.street_name_pre_type, ' '), ' ',
+            COALESCE(dpb.street_name, ' '), ' ',
+            COALESCE(dpb.street_type, ' '), ' ',
+            COALESCE(dpb.post_street_direction_name, ' ')
+        ), ' +', ' ')) AS address
+    FROM UAT_APAC_EDPDM_DB.DATA.dim_property_building dpb
+    WHERE dpb.transaction_f IS DISTINCT FROM 'D'
+),
+cte_amenities AS (
+    SELECT
+        DIM_PROPERTY_BUILDING_SKEY,
+        LISTAGG(PROPERTY_AMENITY_TYPE_DESC, ', '::text) AS AMENITIES,
+        ROW_NUMBER() OVER (PARTITION BY DIM_PROPERTY_BUILDING_SKEY ORDER BY DIM_PROPERTY_BUILDING_SKEY) AS rn
+    FROM UAT_APAC_EDPDM_DB.DATA.FACT_PROPERTY_AMENITY
+    WHERE transaction_f::text IS DISTINCT FROM 'D'::text
+    GROUP BY DIM_PROPERTY_BUILDING_SKEY
+),
+cte_ratings AS (
+    SELECT
+        fpbl.DIM_PROPERTY_BUILDING_SKEY,
+        fpbl.EXTERNAL_RATING_DESC,
+        fpbl.EXTERNAL_RATING_COMMENT,
+        fpbl.PROPERTY_EXTERNAL_RATING_SUB_TYPE_DESC,
+        fpbl.PROPERTY_EXTERNAL_RATING_TYPE_DESC,
+        fpbl.DIM_CERTIFICATION_DATE_SKEY,
+        dd1.date_actual AS RATING_DATE,
+        ROW_NUMBER() OVER (
+            PARTITION BY fpbl.DIM_PROPERTY_BUILDING_SKEY
+            ORDER BY fpbl.DIM_CERTIFICATION_DATE_SKEY DESC NULLS LAST
+        ) AS rn
+    FROM UAT_APAC_EDPDM_DB.DATA.FACT_PROPERTY_BUILDING_RATING fpbl
+    LEFT JOIN UAT_APAC_EDPDM_DB.DATA.dim_date dd1
+        ON dd1.date_skey = fpbl.dim_certification_date_skey
+    WHERE fpbl.transaction_f::text IS DISTINCT FROM 'D'::text
+),
+ctecc AS (
+    SELECT
+        DISTINCT dpl_1.dim_property_building_skey,
+        CASE WHEN dpr.party_role_type_desc = 'Lessee'::text THEN LISTAGG(DISTINCT do2.organization_name, ' | '::text) ELSE NULL::text END AS Tenant,
+        CASE WHEN dpr.party_role_type_desc = 'Lessor'::text THEN LISTAGG(DISTINCT do2.organization_name, ' | '::text) ELSE NULL::text END AS Lessor,
+        CASE WHEN dpr.party_role_type_desc = 'Listing Representative'::text THEN LISTAGG(DISTINCT do2.organization_name, ' | '::text) ELSE NULL::text END AS Listing_Agency,
+        CASE WHEN dpr.party_role_type_desc = 'Lessee Representative'::text THEN LISTAGG(DISTINCT do2.organization_name, ' | '::text) ELSE NULL::text END AS Tenant_Agency,
+        CASE WHEN dpr.party_role_type_desc = 'Landlord Rep Leasing'::text THEN LISTAGG(DISTINCT do2.organization_name, ' | '::text) ELSE NULL::text END AS Landlord_Rep_Leasing  
+    FROM UAT_APAC_EDPDM_DB.DATA.dim_property_building dpl_1
+   
+    JOIN UAT_APAC_EDPDM_DB.DATA.FACT_PROPERTY_ROLE fpr
+        ON fpr.dim_property_building_skey = dpl_1.dim_property_building_skey
+       AND fpr.transaction_f::text IS DISTINCT FROM 'D'::text
+    JOIN UAT_APAC_EDPDM_DB.DATA.dim_party_role dpr
+        ON dpr.dim_party_role_skey = fpr.dim_party_organization_role_skey
+    LEFT JOIN UAT_APAC_EDPDM_DB.DATA.dim_organization do2
+        ON do2.dim_organization_skey = fpr.dim_organization_skey
+       AND do2.transaction_f::text IS DISTINCT FROM 'D'::text
+    WHERE dpl_1.transaction_f::text IS DISTINCT FROM 'D'::text
+      AND dpr.party_role_type_desc IN ('Lessee', 'Lessor', 'Listing Representative', 'Lessee Representative', 'Landlord Rep Leasing')  
+   GROUP BY dpl_1.dim_property_building_skey, dpr.party_role_type_desc
+),
+cte_company_contact AS (
+    SELECT
+        DISTINCT dpl_1.dim_property_building_skey,
+        LISTAGG(DISTINCT do2.edp_party_organization_skey::text, ' | '::text) AS company_ID,
+        LISTAGG(DISTINCT COALESCE(drli.ref_lookup_item_country_preferred_desc, dpr.party_role_type_desc), ' | '::text) AS Role,
+		LISTAGG(DISTINCT COALESCE(drli.ref_lookup_item_skey, dpr.PARTY_ROLE_TYPE_SKEY), ' | '::text) AS ROLE_ID,
+        LISTAGG(DISTINCT do2.organization_name, ' | '::text) AS Name_Company,
+        LISTAGG(DISTINCT dol.location_desc, ' | '::text) AS Location_Company,
+        MAX(cc.Tenant) AS Tenant,
+        MAX(cc.Lessor) AS Landlord,
+        MAX(cc.Listing_Agency) AS Listing_Agency,
+        MAX(cc.Tenant_Agency) AS Tenant_Agency,
+  MAX(cc.Landlord_Rep_Leasing) AS Landlord_Rep_Leasing,
+        LISTAGG(DISTINCT di.edp_party_individual_skey::text, ' | '::text) AS contact_ID,
+        LISTAGG(DISTINCT di.first_name, ' | '::text) AS First_Name,
+        LISTAGG(DISTINCT di.last_name, ' | '::text) AS Last_Name,
+        LISTAGG(DISTINCT di.party_individual_display_name, ' | '::text) AS Name_Contact,
+        LISTAGG(DISTINCT di.party_individual_display_name::text, ' | '::text) AS listing_agent,
+        LISTAGG(DISTINCT di.work_email, ' | '::text) AS Email_Contact,
+        REPLACE(
+            TRANSLATE(
+                LISTAGG(
+                    DISTINCT COALESCE(
+                        NULLIF(TRIM(SPLIT_PART(SPLIT_PART(di.MOBILE_PHONE_NUMBER, 'Mobile Phone : ', 2), '|', 1)), ''),
+                        NULLIF(TRIM(SPLIT_PART(SPLIT_PART(di.MOBILE_PHONE_NUMBER, 'Business Phone : ', 2), '|', 1)), ''),
+                        NULLIF(TRIM(SPLIT_PART(SPLIT_PART(di.MOBILE_PHONE_NUMBER, 'Land Line : ', 2), '|', 1)), ''),
+                        NULLIF(TRIM(SPLIT_PART(SPLIT_PART(di.MOBILE_PHONE_NUMBER, 'Fax : ', 2), '|', 1)), ''),
+                        NULLIF(TRIM(SPLIT_PART(SPLIT_PART(di.MOBILE_PHONE_NUMBER, 'Main Phone : ', 2), '|', 1)), ''),
+                        NULLIF(TRIM(REGEXP_REPLACE(di.BUSINESS_PHONE_NUMBER, ' x ', '')), '')
+                    ),
+                    ' | '
+                ),
+                'x',
+                ''
+            ),
+            ' ',
+            ''
+        ) AS CONTACT_PHONE,
+        LISTAGG(DISTINCT do2.organization_industry_classification_desc, ' | '::text) AS NAICS_Code,
+        LISTAGG(DISTINCT do2.organization_city, ' | '::text) AS City_Company,
+        LISTAGG(DISTINCT dol.edp_location_skey::text, ' | '::text) AS Location_ID,
+        LISTAGG(DISTINCT do2.organization_location_desc, ' | '::text) AS Location_Name,
+        LISTAGG(DISTINCT dol.district_desc, ' | '::text) AS DISTRICT,
+        LISTAGG(DISTINCT dol.region_desc, ' | '::text) AS DIVISION,
+        MAX(dol.market_desc) AS Market,
+        MAX(dol.sub_market_desc) AS Sub_Market
+    FROM UAT_APAC_EDPDM_DB.DATA.dim_property_building dpl_1
+    JOIN UAT_APAC_EDPDM_DB.DATA.FACT_PROPERTY_ROLE fpr
+        ON fpr.dim_property_building_skey = dpl_1.dim_property_building_skey
+       AND fpr.transaction_f::text IS DISTINCT FROM 'D'::text
+    JOIN UAT_APAC_EDPDM_DB.DATA.dim_party_role dpr
+        ON dpr.dim_party_role_skey = fpr.dim_party_organization_role_skey
+       AND dpr.transaction_f::text IS DISTINCT FROM 'D'::text
+    LEFT JOIN UAT_APAC_EDPDM_DB.DATA.dim_organization do2
+        ON do2.dim_organization_skey = fpr.dim_organization_skey
+       AND do2.transaction_f::text IS DISTINCT FROM 'D'::text
+    LEFT JOIN UAT_APAC_EDPDM_DB.DATA.dim_individual di
+        ON di.dim_individual_skey = fpr.dim_property_organization_role_contact_skey
+       AND di.transaction_f::text IS DISTINCT FROM 'D'::text
+    LEFT JOIN UAT_APAC_EDPDM_DB.DATA.dim_organization_location dol
+        ON dol.edp_party_organization_skey = do2.edp_party_organization_skey
+       AND dol.dim_organization_location_skey = fpr.dim_organization_location_skey
+       AND dol.transaction_f IS DISTINCT FROM 'D'
+    LEFT JOIN UAT_APAC_EDPDM_DB.DATA.dim_ref_lookup_item drli
+        ON drli.ref_lookup_item_skey = dpr.party_role_type_skey
+       AND drli.transaction_f IS DISTINCT FROM 'D'
+       AND drli.ref_lookup_item_field_catrgory_name = 'Lease Comp Party Roles'
+       AND drli.dim_country_skey = dpl_1.dim_country_skey
+    LEFT JOIN ctecc cc
+        ON cc.dim_property_building_skey = dpl_1.dim_property_building_skey
+    WHERE dpl_1.transaction_f::text IS DISTINCT FROM 'D'::text
+    GROUP BY dpl_1.dim_property_building_skey
+),
+cte_fact_property_usage_agg AS (
+    SELECT
+        fp.dim_property_building_skey,
+        LISTAGG(DISTINCT dpu.parking_comment, ' | ') AS parking_comment,
+        LISTAGG(DISTINCT dpu.total_available_surface_area::text, ' | ') AS total_available_surface_area,
+        LISTAGG(DISTINCT dpu.total_available_surface_area_uom, ' | ') AS total_available_surface_area_uom,
+        MAX(dpu.primary_usage_f) AS primary_usage_f,
+        LISTAGG(DISTINCT dpu.property_usage_sub_type_desc, ' | ') AS property_usage_sub_type_desc,
+        MAX(dpu.property_division_desc) AS property_division_desc
+    FROM UAT_APAC_EDPDM_DB.DATA.fact_property fp
+    JOIN UAT_APAC_EDPDM_DB.DATA.dim_property_usage dpu
+        ON dpu.dim_property_usage_skey = fp.dim_property_usage_skey
+       AND dpu.transaction_f::text IS DISTINCT FROM 'D'::text
+    WHERE fp.transaction_f::text IS DISTINCT FROM 'D'::text
+    GROUP BY fp.dim_property_building_skey
+),
+cte_property_measurement_agg AS (
+    SELECT
+        fpm.dim_property_building_skey ,
+        LISTAGG(DISTINCT fpm.property_measurement_size::text, ' | ') AS property_measurement_size,
+        LISTAGG(DISTINCT fpm.property_measurement_size_uom, ' | ') AS property_measurement_size_uom,
+        LISTAGG(DISTINCT fpm.property_element_type_desc, ' | ') AS property_element_type_desc
+    FROM UAT_APAC_EDPDM_DB.DATA.fact_property_measurement fpm
+    WHERE fpm.transaction_f::text IS DISTINCT FROM 'D'::text
+    GROUP BY fpm.dim_property_building_skey
+),
+FNotes AS (
+    SELECT DISTINCT
+        DIM_PROPERTY_BUILDING_SKEY,
+        source_modified_ts,
+        NOTES AS Location_description
+    FROM UAT_APAC_EDPDM_DB.DATA.fact_Notes
+    WHERE transaction_f::text IS DISTINCT FROM 'D'::text
+      AND NOTES IS NOT NULL
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY dim_property_building_skey
+        ORDER BY source_modified_ts DESC NULLS LAST
+    ) = 1
+),
+
+cte_parking_spaces AS (
+   SELECT
+        fp.dim_property_building_skey,
+        MAX(dpu.number_parking_space) AS number_parking_space
+    FROM UAT_APAC_EDPDM_DB.DATA.fact_property fp
+    JOIN UAT_APAC_EDPDM_DB.DATA.dim_property_usage dpu
+        ON dpu.dim_property_usage_skey = fp.dim_property_usage_skey
+       AND dpu.transaction_f::text IS DISTINCT FROM 'D'::text
+    WHERE fp.transaction_f::text IS DISTINCT FROM 'D'::text
+    GROUP BY fp.dim_property_building_skey
+),
+BASE_PROPERTY AS (
+    SELECT DISTINCT
+        dpb.edp_property_building_skey AS PROPERTY_ID,
+        TRIM(dpb.property_building_name) AS PROPERTY_NAME,
+        TRIM(dpb.property_status_desc) AS PROPERTY_STATUS,
+        fpm_agg.PROPERTY_MEASUREMENT_SIZE AS VALUE,
+        fpm_agg.PROPERTY_MEASUREMENT_SIZE_UOM AS VALUE_UOM,
+        fpm_agg.PROPERTY_ELEMENT_TYPE_DESC AS TYPE_MEASUREMENT,
+        dpb.net_rentable_area AS NET_RENTABLE_AREA,
+        TRIM(dpb.net_rentable_area_uom) AS NET_RENTABLE_AREA_UOM,
+        dpb.typical_floor_area AS COMMON_FLOOR_SIZE,
+        dpb.typical_floor_area_uom AS COMMON_FLOOR_SIZE_UOM,
+        dpb.total_land_area AS TOTAL_LAND_AREA,
+        dpb.total_land_area_uom AS TOTAL_LAND_AREA_UOM,
+        cpu.GRADE,
+        TRIM(cpu.property_usage_type_desc) AS TYPE,
+        cfpua.primary_usage_f AS PRIMARY,
+        cfpua.property_usage_sub_type_desc AS SUBTYPE,
+        TRIM(dpb.street_number_1) AS STREET_NUMBER,
+        TRIM(dpb.city_name) AS CITY,
+        TRIM(dpb.state) AS STATE,
+        TRIM(dc.country_name) AS COUNTRY,
+        dpb.postal_code AS POSTAL_CODE,
+        CAST(dpb.latitude AS text) AS LATITUDE,
+        CAST(dpb.longitude AS text) AS LONGITUDE,
+        TRIM(dpb.property_notes) AS PROPERTY_DESCRIPTION,
+        TRIM(cpu.property_market_desc) AS MARKET,
+        TRIM(cpu.property_sub_market_desc) AS SUBMARKET,
+        COALESCE(cta.address, dpb.address_line1) AS ADDRESS,
+        ca.AMENITIES,
+        cr.EXTERNAL_RATING_DESC AS RATING_LEVEL,
+        cr.PROPERTY_EXTERNAL_RATING_SUB_TYPE_DESC AS RATING_CATEGORY,
+        cr.property_external_rating_type_desc AS RATING_TYPE,
+        cr.EXTERNAL_RATING_COMMENT AS EXTERNAL_RATING_COMMENT,
+        cr.DIM_CERTIFICATION_DATE_SKEY AS RATING_DATE,
+        TRIM(dpb.street_name) AS STREET_NAME,
+        TRIM(dpb.STREET_TYPE) AS STREET_TYPE,
+        dpb.source_create_ts AS CREATED_ON,
+        dpb.SOURCE_CREATE_BY AS CREATED_BY,
+        dpb.source_modified_by AS UPDATED_BY,
+        dpb.source_modified_ts AS UPDATED_ON,
+        dpb.OPERATING_EXPENSE AS OPERATING_EXPENSE_AMOUNT,
+        dpb.OPERATING_EXPENSE_UOM AS OPERATING_EXPENSE_AMOUNT_UOM,
+        dpb.data_lineage AS SOURCE_APPLICATION,
+        dpb.total_number_of_floor AS NUMBER_OF_LEVELS,
+        dpb.total_gross_area AS GROSS_AREA,
+        dpb.total_gross_area_uom AS GROSS_AREA_UOM,
+        cfpua.total_available_surface_area AS TOTAL_AVAILABLE_SPACE,
+        cfpua.total_available_surface_area_uom AS TOTAL_AVAILABLE_SPACE_UOM,
+        cc.Role AS ROLE,
+		cc.ROLE_ID AS ROLE_ID,
+        TRIM(dpb.district_desc) AS DISTRICT,
+        cfpua.property_division_desc AS DIVISION,
+        cc.location_ID AS LOCATION_ID,
+		cc.Location_Name AS LOCATION_NAME,
+        cc.Name_Company AS COMPANY_NAME,
+        cc.Company_ID AS COMPANY_ID,
+        cc.CONTACT_PHONE AS CONTACT_PHONE,
+        cc.Name_Contact AS CONTACT_NAME,
+        cc.contact_ID AS CONTACT_ID,
+        cc.Email_Contact AS EMAIL_CONTACT,
+		cc.First_Name AS FIRST_NAME,
+		cc.Last_Name AS LAST_NAME,
+        cps.number_parking_space AS NO_OF_ONSITE_CAR_SPACES,
+        cfpua.parking_comment AS CAR_PARK_DETAILS,
+        FN.LOCATION_DESCRIPTION AS LOCATION_DESCRIPTION,
+        dpu.property_neighbourhood_desc AS CBD_PRECINCT,
+		dpu.number_parking_space AS NUMBER_OF_ONSITE_CAR_SPACE,
+        cc.Landlord_Rep_Leasing AS LANDLORD_REP_LEASING,
+        cc.Listing_Agent AS LISTING_AGENT,
+        dpb.digital_address AS DIGITAL_ADDRESS,
+        dpb.property_zoning_code AS ZONING_CODE,
+        dpb.year_property_renovated_estimated AS YEAR_REFURBISHED,
+        dpb.year_property_built AS YEAR_BUILT,
+        dpb.associated_project_status_type_desc AS DA_STATUS,
+        dpb.owner_occupied_f AS OWNER_OCCUPIED,
+        dpb.suburb_name AS SUBURB,
+		dpb.property_desc AS HEADLINE,
+		dpb.associated_project_completion_date AS ESTIMATED_COMPLETION_DATE,
+		dpu.operating_expense_per_unit_area_comment AS OPERATING_EXPENSE_COMMENT
+    FROM UAT_APAC_EDPDM_DB.DATA.dim_property_building dpb
+    JOIN UAT_APAC_EDPDM_DB.DATA.dim_country dc
+        ON dc.dim_country_skey = dpb.dim_country_skey
+    JOIN UAT_APAC_EDPDM_DB.DATA.fact_property fp
+        ON fp.dim_property_building_skey = dpb.dim_property_building_skey
+       AND fp.transaction_f::text IS DISTINCT FROM 'D'::text
+    JOIN UAT_APAC_EDPDM_DB.DATA.dim_property_usage dpu
+        ON dpu.dim_property_usage_skey = fp.dim_property_usage_skey
+       AND dpu.transaction_f::text IS DISTINCT FROM 'D'::text
+    LEFT JOIN UAT_APAC_EDPDM_DB.DATA.dim_ref_lookup_item drli_o
+        ON drli_o.ref_lookup_item_skey = dpb.property_ownership_type_skey
+    LEFT JOIN UAT_APAC_EDPDM_DB.DATA.dim_ref_lookup_item drli_p_c
+        ON drli_p_c.ref_lookup_item_skey = dpb.property_class_type_skey
+       AND drli_p_c.DIM_COUNTRY_SKEY = dpb.DIM_COUNTRY_SKEY
+       AND drli_p_c.DIM_COUNTRY_SKEY IN (14, 159)
+    LEFT JOIN cte_property_usage cpu
+        ON cpu.edp_property_skey = dpb.edp_property_building_skey
+    LEFT JOIN cte_address cta
+        ON cta.edp_property_building_skey = dpb.edp_property_building_skey
+    LEFT JOIN cte_amenities ca
+        ON dpb.DIM_PROPERTY_BUILDING_SKEY = ca.DIM_PROPERTY_BUILDING_SKEY
+    LEFT JOIN cte_ratings cr
+        ON dpb.DIM_PROPERTY_BUILDING_SKEY = cr.DIM_PROPERTY_BUILDING_SKEY
+       AND cr.rn = 1
+    LEFT JOIN cte_company_contact cc
+        ON dpb.dim_property_building_skey = cc.dim_property_building_skey
+    LEFT JOIN cte_fact_property_usage_agg cfpua
+        ON dpb.dim_property_building_skey = cfpua.dim_property_building_skey
+    LEFT JOIN UAT_APAC_EDPDM_DB.DATA.fact_property_space_availability fpsa
+        ON dpb.DIM_PROPERTY_BUILDING_SKEY = fpsa.DIM_PROPERTY_BUILDING_SKEY
+       AND fpsa.transaction_f::text IS DISTINCT FROM 'D'::text
+       AND UPPER(COALESCE(SPACE_AVAILABILITY_STATUS_DESC, '')) = 'ACTIVE'
+    LEFT JOIN UAT_APAC_EDPDM_DB.DATA.dim_property_space_availability dpsa
+        ON dpb.dim_property_building_skey = dpsa.dim_property_space_availability_skey
+       AND dpsa.transaction_f::text IS DISTINCT FROM 'D'::text
+    LEFT JOIN cte_parking_spaces cps
+        ON cps.dim_property_building_skey = dpb.dim_property_building_skey
+    LEFT JOIN FNotes FN
+        ON dpb.dim_property_building_skey = FN.dim_property_building_skey
+    LEFT JOIN cte_property_measurement_agg fpm_agg
+        ON dpb.dim_property_building_skey = fpm_agg.dim_property_building_skey
+    WHERE dpb.dim_country_skey IN (14, 159)
+      AND dpb.transaction_f::text IS DISTINCT FROM 'D'::text
+      AND dpb.miq_record_hide_f::text <> 'Y'::text
+      AND dpb.vas_record_hide_f::text = 'N'::TEXT
+      AND dpb.edp_match_verified_f::text IN (
+            'Y'::character varying::text,
+            'P'::character varying::text,
+            'C'::character varying::text,
+            'F'::character varying::text
+      )
+      AND (
+          dpb.property_status_desc::text NOT IN ('Deleted'::text, 'Demolished'::text)
+          OR dpb.property_status_desc IS NULL
+      )
+)
+select * from BASE_PROPERTY
+WHERE UPPER(TYPE) = 'OFFICE'  AND (
+        (UPPER(MARKET) = 'SYDNEY'   AND UPPER(SUBMARKET) = 'CBD')
+     OR  UPPER(MARKET) = 'AUCKLAND'
+      );
+create or replace view VW_MIQ_UAT_AVAILABILITY(
+	PROPERTY_SPACE_AVAILABILITY_SKEY,
+	PROPERTY_BUILDING_SKEY,
+	ADDRESS,
+	FLOOR_SKEY,
+	SUITE_SKEY,
+	AMENITY_TYPE,
+	RATE_TYPE_DESC,
+	ASKING_RENT_UOM,
+	ASKING_RENT,
+	ASKING_RENT_PSQM,
+	ASKING_RENT_YEARLY_TOTAL_UOM,
+	AVAILABILITY_ID,
+	SPACE_AVAILABILITY_STATUS,
+	AVAILABILITY_TYPE,
+	POSSESSION,
+	MIN_TERM,
+	MAX_TERM,
+	CAR_PARKING_COMMENTS,
+	CBD_PRECINCT,
+	CITY,
+	CONTACT_ID,
+	COMPANY_ID,
+	CONFIDENTIALITY,
+	COUNTRY,
+	CLEANING_RATE,
+	CLEANING_RATE_UOM,
+	CREATED_BY,
+	CREATED_ON,
+	DATE_LISTED,
+	DATE_AVAILABLE,
+	DISPLAY_TEXT,
+	DIGITAL_TYPE,
+	DISTRICT,
+	DIVISION,
+	EMAIL,
+	ASPECT,
+	SPACE_FITOUT_CATEGORY,
+	FIT_OUT_NOTES,
+	AVAILABILITY_NOTES,
+	LISTING_NOTES_INTERNAL,
+	FLOOR_NUMBER,
+	SPACE_FLOOR_SIZE,
+	GRADE,
+	SPACE_RENTAL_TYPE,
+	LISTING_REP,
+	PARTY_INDIVIDUAL_DISPLAY_NAME,
+	NAME_CONTACT,
+	LEVEL_DESCRIPTION,
+	MARKET,
+	MAX_CONTIGUOUS_SPACE,
+	MAX_CONTIGUOUS_SPACE_UOM,
+	MIN_DIVISIBLE_SPACE,
+	MIN_DIVISIBLE_SPACE_UOM,
+	NAME_COMPANY,
+	NUMBER_PARKING_SPACE_AVAILABLE,
+	OPEX_PSQM,
+	OUTGOINGS_UOM,
+	OPERATING_EXPENSE_AMOUNT,
+	OPERATING_EXPENSE_AMOUNT_UOM,
+	PARKING_COST,
+	PARKING_COST_UOM,
+	MOBILE_PHONE,
+	POST_CODE,
+	PROPERTY_ID,
+	PROPERTY_NAME,
+	YEAR_BUILT,
+	ROLE,
+	ROLE_ID,
+	LOCATION_ID,
+	LOCATION_NAME,
+	FIRST_NAME,
+	LAST_NAME,
+	SOURCE_APPLICATION,
+	AVAILABLE_SPACE,
+	SPACE_SIZE_UOM,
+	SPACE_USAGE_SUBTYPE,
+	PROPERTY_TYPE,
+	STATE,
+	STREET_NAME,
+	IS_LEVEL_SUBDIVISIBLE,
+	SUBLEASE_EXPIRATION,
+	SUB_MARKET,
+	SUBURB,
+	SUITE_NUMBER,
+	TYPE,
+	VALUE,
+	VALUE_UOM,
+	SOURCE_MODIFIED_BY,
+	SOURCE_MODIFIED_TS,
+	CREATE_DATE,
+	URL,
+	FLOOR_PLAN_URL
+) as
+WITH LALORD AS (
+    SELECT
+        k.DIM_PROPERTY_SPACE_AVAILABILITY_SKEY,
+        LISTAGG(DISTINCT k.CONTACT_ID, ' | ')        AS CONTACT_ID,
+        LISTAGG(DISTINCT k.COMPANY_ID, ' | ')        AS COMPANY_ID,
+        LISTAGG(DISTINCT k.COMPANY_NAME, ' | ')      AS COMPANY_NAME,
+        LISTAGG(DISTINCT k.ROLE, ' | ')              AS ROLE,
+		LISTAGG(DISTINCT k.ROLE_ID, ' | ')           AS ROLE_ID,
+		LISTAGG(DISTINCT k.LOCATION_ID, ' | ')       AS LOCATION_ID,
+        LISTAGG(DISTINCT k.LOCATION_NAME, ' | ')     AS LOCATION_NAME,
+        LISTAGG(k.FIRST_NAME, ' | ')                 AS FIRST_NAME,
+        LISTAGG(k.LAST_NAME, ' | ')                  AS LAST_NAME,
+        LISTAGG(k.work_email, ' | ')                 AS EMAIL,
+        LISTAGG(k.MOBILE_PHONE, ' | ')               AS MOBILE_PHONE,
+        LISTAGG(DISTINCT k.LISTING_REP, ' , ')       AS LISTING_REP,
+        LISTAGG(DISTINCT k.LISTING_AGENTS, ' | ')    AS LISTING_AGENTS,
+        LISTAGG(DISTINCT k.NAME_CONTACT_RAW, ' | ')  AS NAME_CONTACT
+    FROM (
+        SELECT DISTINCT
+            aa.DIM_PROPERTY_SPACE_AVAILABILITY_SKEY,
+            ee.EDP_PARTY_INDIVIDUAL_SKEY             AS CONTACT_ID,
+            cc.EDP_PARTY_ORGANIZATION_SKEY           AS COMPANY_ID,
+            cc.ORGANIZATION_NAME                     AS COMPANY_NAME,
+            dd.PARTY_ROLE_TYPE_DESC                  AS ROLE,
+			dd.PARTY_ROLE_TYPE_SKEY					 AS ROLE_ID,
+			dol.edp_location_skey::text				 AS LOCATION_ID,
+            cc.ORGANIZATION_LOCATION_DESC            AS LOCATION_NAME,
+            ee.FIRST_NAME,
+            ee.LAST_NAME,
+            ee.work_email,
+            COALESCE(
+                NULLIF(TRIM(SPLIT_PART(SPLIT_PART(ee.MOBILE_PHONE_NUMBER, 'Business Phone : ', 2), '|', 1)), ''),
+                NULLIF(TRIM(SPLIT_PART(SPLIT_PART(ee.MOBILE_PHONE_NUMBER, 'Land Line : ', 2), '|', 1)), ''),
+                NULLIF(TRIM(SPLIT_PART(SPLIT_PART(ee.MOBILE_PHONE_NUMBER, 'Fax : ', 2), '|', 1)), ''),
+                NULLIF(TRIM(SPLIT_PART(SPLIT_PART(ee.MOBILE_PHONE_NUMBER, 'Main Phone : ', 2), '|', 1)), ''),
+                NULLIF(TRIM(SPLIT_PART(SPLIT_PART(ee.MOBILE_PHONE_NUMBER, 'Mobile Phone : ', 2), '|', 1)), ''),
+                NULLIF(TRIM(REGEXP_REPLACE(ee.BUSINESS_PHONE_NUMBER, ' x ', '')), '')
+            )                                        AS MOBILE_PHONE,
+            CASE WHEN dd.party_role_type_desc = 'Listing Representative'
+                 THEN cc.organization_name END       AS LISTING_REP,
+            CASE WHEN dd.party_role_type_desc = 'Listing Representative'
+                 THEN ee.party_individual_display_name END AS LISTING_AGENTS,
+            ee.party_individual_display_name         AS NAME_CONTACT_RAW
+        FROM UAT_APAC_EDPDM_DB.DATA.FACT_AVAILABILITY_ARRANGEMENT_PARTY_ROLE aa
+        LEFT JOIN UAT_APAC_EDPDM_DB.DATA.DIM_ORGANIZATION cc
+            ON aa.dim_organization_skey = cc.dim_organization_skey
+           AND cc.transaction_f <> 'D'
+        LEFT JOIN UAT_APAC_EDPDM_DB.DATA.DIM_PARTY_ROLE dd
+            ON aa.dim_party_role_skey = dd.dim_party_role_skey
+        LEFT JOIN UAT_APAC_EDPDM_DB.DATA.DIM_INDIVIDUAL ee
+            ON ee.dim_individual_skey = aa.dim_property_organization_role_contact_skey
+           AND ee.transaction_f <> 'D'
+		 LEFT JOIN UAT_APAC_EDPDM_DB.DATA.dim_organization_location dol
+        ON dol.edp_party_organization_skey = cc.edp_party_organization_skey
+       AND dol.dim_organization_location_skey = aa.dim_organization_location_skey
+       AND dol.transaction_f IS DISTINCT FROM 'D'
+        WHERE aa.transaction_f <> 'D'
+          AND dd.party_role_type_desc IN ('Listing Representative', 'Lessor')
+    ) k
+    GROUP BY k.DIM_PROPERTY_SPACE_AVAILABILITY_SKEY
+),
+FCT_AVAIL_AMENITIES AS (
+    SELECT
+        DIM_PROPERTY_SPACE_AVAILABILITY_SKEY,
+        LISTAGG(PROPERTY_AMENITY_TYPE_DESC, ', ') AS AMENITY_TYPE
+    FROM UAT_APAC_EDPDM_DB.DATA.FACT_PROPERTY_AVAILABILITY_AMENITY
+    WHERE transaction_f <> 'D'
+    GROUP BY DIM_PROPERTY_SPACE_AVAILABILITY_SKEY
+),
+FCT_MEASUREMENT AS (
+    SELECT DISTINCT
+        DIM_PROPERTY_SPACE_AVAILABILITY_SKEY,
+        PROPERTY_ELEMENT_TYPE_DESC AS TYPE,
+        PROPERTY_MEASUREMENT_SIZE          AS OFFICE_AREA,
+        PROPERTY_MEASUREMENT_SIZE_UOM AS VALUE_UOM
+    FROM UAT_APAC_EDPDM_DB.DATA.FACT_PROPERTY_MEASUREMENT
+    WHERE transaction_f <> 'D'
+    --GROUP BY DIM_PROPERTY_SPACE_AVAILABILITY_SKEY
+),
+
+PRE_URL_PARSED AS (
+SELECT
+	A.DIM_PROPERTY_SPACE_AVAILABILITY_SKEY AS PROPERTY_SPACE_AVAILABILITY_SKEY,
+    D.DIM_PROPERTY_BUILDING_SKEY AS PROPERTY_BUILDING_SKEY,
+	TRIM(REGEXP_REPLACE(CONCAT(
+        COALESCE(D.STREET_NUMBER_1, ' '), ' ',
+        COALESCE(D.STREET_NUMBER_2, ' '), ' ',
+        COALESCE(D.PRE_STREET_DIRECTION_NAME, ' '), ' ',
+        COALESCE(D.STREET_NAME_PRE_TYPE, ' '), ' ',
+        COALESCE(D.STREET_NAME, ' '), ' ',
+        COALESCE(D.STREET_TYPE, ' '), ' ',
+        COALESCE(D.POST_STREET_DIRECTION_NAME, ' ')
+    ), ' +', ' '))                                              AS ADDRESS,
+    FPA.AMENITY_TYPE,
+	DF.DIM_PROPERTY_FLOOR_SKEY AS FLOOR_SKEY,
+	DS.DIM_PROPERTY_SUITE_SKEY AS SUITE_SKEY,
+    A.RATE_TYPE_DESC,                                           -- [renamed from ASKING_RATE_TYPE]
+    A.ASKING_RENTAL_RATE_YEARLY_UOM                             AS ASKING_RENT_UOM,
+    A.ASKING_RENTAL_AMOUNT_YEARLY                               AS ASKING_RENT,
+    A.ASKING_RENTAL_RATE_YEARLY                                 AS ASKING_RENT_PSQM,
+    A.ASKING_RENTAL_RATE_YEARLY_UOM                             AS ASKING_RENT_YEARLY_TOTAL_UOM,
+    DSA.EDP_PROPERTY_SPACE_AVAILABILITY_SKEY                    AS AVAILABILITY_ID,
+    A.SPACE_AVAILABILITY_STATUS_DESC                            AS SPACE_AVAILABILITY_STATUS,
+    A.AVAILABILITY_TYPE_DESC                                    AS AVAILABILITY_TYPE,
+    A.POSSESSION_TYPE_DESC                                      AS POSSESSION,
+    A.MINUMUM_LEASE_TERM                                        AS MIN_TERM,
+    A.MAXIMUM_LEASE_TERM                                        AS MAX_TERM,
+    DSA.PARKING_COST_NOTES                                      AS CAR_PARKING_COMMENTS,
+    E.PROPERTY_NEIGHBOURHOOD_DESC                               AS CBD_PRECINCT,
+    D.CITY_NAME                                                 AS CITY,
+    F.CONTACT_ID,
+    F.COMPANY_ID,
+    A.CONFIDENTIALITY_F                                         AS CONFIDENTIALITY,
+    DC.COUNTRY_NAME                                             AS COUNTRY,
+    A.END_OF_LEASE_CLEANING_RATE_AMOUNT                         AS CLEANING_RATE,
+    A.END_OF_LEASE_CLEANING_RATE_AMOUNT_UOM                     AS CLEANING_RATE_UOM,
+    A.SOURCE_CREATE_BY                                          AS CREATED_BY,
+    A.SOURCE_CREATE_TS                                          AS CREATED_ON,
+    DT_LISTED.DATE_ACTUAL                                       AS DATE_LISTED,
+    DT_AVAILABLE.DATE_ACTUAL                                    AS DATE_AVAILABLE,
+    ARRAY_TO_STRING(ARRAY_CONSTRUCT_COMPACT(
+        SPLIT_PART(NULLIF(DSA.DIGITAL_ADDRESS_1, ''), '::', 1),
+        SPLIT_PART(NULLIF(DSA.DIGITAL_ADDRESS_2, ''), '::', 1),
+        SPLIT_PART(NULLIF(DSA.DIGITAL_ADDRESS_3, ''), '::', 1),
+        SPLIT_PART(NULLIF(DSA.DIGITAL_ADDRESS_4, ''), '::', 1),
+        SPLIT_PART(NULLIF(DSA.DIGITAL_ADDRESS_5, ''), '::', 1),
+        SPLIT_PART(NULLIF(DSA.DIGITAL_ADDRESS_6, ''), '::', 1),
+        SPLIT_PART(NULLIF(DSA.DIGITAL_ADDRESS_7, ''), '::', 1)
+    ), '|')                                                     AS DISPLAY_TEXT,
+    ARRAY_TO_STRING(ARRAY_CONSTRUCT_COMPACT(
+        DSA.PHONE_DIGITAL_ADDRESS_SUB_TYPE_DESC_1,
+        DSA.PHONE_DIGITAL_ADDRESS_SUB_TYPE_DESC_2,
+        DSA.PHONE_DIGITAL_ADDRESS_SUB_TYPE_DESC_3,
+        DSA.PHONE_DIGITAL_ADDRESS_SUB_TYPE_DESC_4,
+        DSA.PHONE_DIGITAL_ADDRESS_SUB_TYPE_DESC_5,
+        DSA.PHONE_DIGITAL_ADDRESS_SUB_TYPE_DESC_6
+    ), '|')                                                     AS DIGITAL_TYPE,
+    E.PROPERTY_DISTRICT_DESC                                    AS DISTRICT,
+    E.PROPERTY_DIVISION_DESC                                    AS DIVISION,
+    F.EMAIL,
+    D.PROPERTY_ASPECT_TYPE_DESC                                 AS ASPECT,
+    A.SPACE_CONDITION_TYPE_DESC                                 AS SPACE_FITOUT_CATEGORY, -- [renamed from FIT_OUT]
+    A.SPACE_CONDITION_TYPE_DESC                                 AS FIT_OUT_NOTES,
+    A.PROPERTY_SPACE_AVAILABILITY_NOTES                         AS AVAILABILITY_NOTES,
+    DSA.LISTING_NOTES                                           AS LISTING_NOTES_INTERNAL,
+    DF.FLOOR_NUMBER,
+    A.FULL_FLOOR_F                                              AS SPACE_FLOOR_SIZE,      -- [renamed from FULL_FLOOR]
+    E.PROPERTY_CLASS_TYPE_DESC                                  AS GRADE,
+    A.LEASE_TYPE_DESC                                           AS SPACE_RENTAL_TYPE,     -- [renamed from LEASE_TYPE]
+    F.LISTING_REP,                                              -- [renamed from LISTING_AGENCY]
+    F.LISTING_AGENTS                                            AS PARTY_INDIVIDUAL_DISPLAY_NAME, -- [renamed from LISTING_AGENTS]
+    F.NAME_CONTACT,
+    A.LISTING_DESC                                              AS LEVEL_DESCRIPTION,     -- [renamed from LISTING_DESCRIPTION_EXTERNAL]
+    E.PROPERTY_MARKET_DESC                                      AS MARKET,
+    A.TOTAL_CONTIGUOUS_AREA_OF_SPACE                            AS MAX_CONTIGUOUS_SPACE,
+    A.TOTAL_CONTIGUOUS_AREA_OF_SPACE_UOM                        AS MAX_CONTIGUOUS_SPACE_UOM,
+    A.MINIMUM_DIVISIBLE_SURFACE_AREA                            AS MIN_DIVISIBLE_SPACE,
+    A.MINIMUM_DIVISIBLE_SURFACE_AREA_UOM                        AS MIN_DIVISIBLE_SPACE_UOM,
+    F.COMPANY_NAME                                              AS NAME_COMPANY,
+    A.NUMBER_PARKING_SPACE_AVAILABLE,                           -- [renamed from NUMBER_OF_CAR_PARKS]
+    D.OPERATING_EXPENSE                                         AS OPEX_PSQM,
+    D.OPERATING_EXPENSE_UOM                                     AS OUTGOINGS_UOM,
+    D.OPERATING_EXPENSE_PER_UNIT_AREA_AMOUNT                    AS OPERATING_EXPENSE_AMOUNT,
+    D.OPERATING_EXPENSE_PER_UNIT_AREA_AMOUNT_UOM                AS OPERATING_EXPENSE_AMOUNT_UOM,
+    A.PARKING_COST,
+    A.PARKING_COST_UOM,
+    F.MOBILE_PHONE,                                             -- [renamed from PHONE_CONTACT]
+    D.POSTAL_CODE                                               AS POST_CODE,             -- [renamed from POSTAL_CODE]
+    D.EDP_PROPERTY_BUILDING_SKEY                                AS PROPERTY_ID,
+    D.PROPERTY_BUILDING_NAME                                    AS PROPERTY_NAME,
+    D.YEAR_PROPERTY_BUILT                                       AS YEAR_BUILT,
+    F.ROLE,
+	F.ROLE_ID,
+	F.LOCATION_ID,
+    F.LOCATION_NAME,
+	F.FIRST_NAME AS FIRST_NAME,
+	F.LAST_NAME AS LAST_NAME,
+    DSA.DATA_LINEAGE                                            AS SOURCE_APPLICATION,
+    A.AVAILABLE_SPACE,                                          -- [renamed from SPACE_SIZE]
+    A.AVAILABLE_SPACE_UOM                                       AS SPACE_SIZE_UOM,
+    E.PROPERTY_USAGE_SUB_TYPE_DESC                              AS SPACE_USAGE_SUBTYPE,
+    E.PROPERTY_USAGE_TYPE_DESC                                  AS PROPERTY_TYPE,         -- [renamed from SPACE_USAGE_TYPE]
+    D.STATE,
+    D.STREET_NAME,
+    A.SUB_DIVIDE_ALLOWED_F                                      AS IS_LEVEL_SUBDIVISIBLE, -- [renamed from SUB_DIVIDE]
+    DT_SUBLEASE.DATE_ACTUAL                                     AS SUBLEASE_EXPIRATION,
+    E.PROPERTY_SUB_MARKET_DESC                                  AS SUB_MARKET,
+    D.SUBURB_NAME                                               AS SUBURB,
+    DS.SUITE_NUMBER,                                            -- [renamed from SUITE]
+    FPM.TYPE,
+    FPM.OFFICE_AREA                                             AS VALUE,
+    FPM.VALUE_UOM,
+    A.SOURCE_MODIFIED_BY,                                       -- [renamed from UPDATED_BY]
+    A.SOURCE_MODIFIED_TS,                                       -- [renamed from UPDATED_ON],
+	A.SOURCE_CREATE_TS AS CREATE_DATE,
+    ARRAY_TO_STRING(ARRAY_CONSTRUCT_COMPACT(
+        CASE WHEN POSITION('::' IN DSA.DIGITAL_ADDRESS_1) > 0 THEN SPLIT_PART(DSA.DIGITAL_ADDRESS_1, '::: ', 2) ELSE DSA.DIGITAL_ADDRESS_1 END,
+        CASE WHEN POSITION('::' IN DSA.DIGITAL_ADDRESS_2) > 0 THEN SPLIT_PART(DSA.DIGITAL_ADDRESS_2, '::: ', 2) ELSE DSA.DIGITAL_ADDRESS_2 END,
+        CASE WHEN POSITION('::' IN DSA.DIGITAL_ADDRESS_3) > 0 THEN SPLIT_PART(DSA.DIGITAL_ADDRESS_3, '::: ', 2) ELSE DSA.DIGITAL_ADDRESS_3 END,
+        CASE WHEN POSITION('::' IN DSA.DIGITAL_ADDRESS_4) > 0 THEN SPLIT_PART(DSA.DIGITAL_ADDRESS_4, '::: ', 2) ELSE DSA.DIGITAL_ADDRESS_4 END,
+        CASE WHEN POSITION('::' IN DSA.DIGITAL_ADDRESS_5) > 0 THEN SPLIT_PART(DSA.DIGITAL_ADDRESS_5, '::: ', 2) ELSE DSA.DIGITAL_ADDRESS_5 END,
+        CASE WHEN POSITION('::' IN DSA.DIGITAL_ADDRESS_6) > 0 THEN SPLIT_PART(DSA.DIGITAL_ADDRESS_6, '::: ', 2) ELSE DSA.DIGITAL_ADDRESS_6 END,
+        CASE WHEN POSITION('::' IN DSA.DIGITAL_ADDRESS_7) > 0 THEN SPLIT_PART(DSA.DIGITAL_ADDRESS_7, '::: ', 2) ELSE DSA.DIGITAL_ADDRESS_7 END
+    ), ',')                                                     AS URL,
+	DSA.PROPERTY_SPACE_AVAILABILITY_NOTES AS FLOOR_PLAN_URL
+	
+FROM UAT_APAC_EDPDM_DB.DATA.FACT_PROPERTY_SPACE_AVAILABILITY A
+JOIN UAT_APAC_EDPDM_DB.DATA.DIM_PROPERTY_SPACE_AVAILABILITY DSA
+    ON A.DIM_PROPERTY_SPACE_AVAILABILITY_SKEY = DSA.DIM_PROPERTY_SPACE_AVAILABILITY_SKEY
+   AND DSA.transaction_f <> 'D'
+LEFT JOIN UAT_APAC_EDPDM_DB.DATA.DIM_DATE DT_LISTED
+    ON A.DIM_DATE_ON_MARKET_SKEY = DT_LISTED.DATE_SKEY
+LEFT JOIN UAT_APAC_EDPDM_DB.DATA.DIM_DATE DT_AVAILABLE
+    ON A.DIM_DATE_AVAILABLE_SKEY = DT_AVAILABLE.DATE_SKEY
+LEFT JOIN UAT_APAC_EDPDM_DB.DATA.DIM_DATE DT_OFFMARKET
+    ON A.DIM_STATUS_CHANGE_DATE_SKEY = DT_OFFMARKET.DATE_SKEY
+LEFT JOIN UAT_APAC_EDPDM_DB.DATA.DIM_DATE DT_SUBLEASE
+    ON A.DIM_SUB_LEASE_EXPIRE_DATE_SKEY = DT_SUBLEASE.DATE_SKEY
+JOIN UAT_APAC_EDPDM_DB.DATA.DIM_PROPERTY_BUILDING D
+    ON A.DIM_PROPERTY_BUILDING_SKEY = D.DIM_PROPERTY_BUILDING_SKEY
+   AND D.transaction_f <> 'D'
+JOIN UAT_APAC_EDPDM_DB.DATA.DIM_PROPERTY_USAGE E
+    ON A.DIM_PROPERTY_USAGE_SKEY = E.DIM_PROPERTY_USAGE_SKEY
+   AND E.transaction_f <> 'D'
+   AND E.expiry_date >= current_timestamp()
+LEFT JOIN UAT_APAC_EDPDM_DB.DATA.DIM_PROPERTY_FLOOR DF
+    ON DF.DIM_PROPERTY_FLOOR_SKEY = A.DIM_PROPERTY_FLOOR_SKEY
+LEFT JOIN UAT_APAC_EDPDM_DB.DATA.DIM_PROPERTY_SUITE DS
+    ON DS.DIM_PROPERTY_SUITE_SKEY = A.DIM_PROPERTY_SUITE_SKEY
+LEFT JOIN LALORD F
+    ON A.DIM_PROPERTY_SPACE_AVAILABILITY_SKEY = F.DIM_PROPERTY_SPACE_AVAILABILITY_SKEY
+LEFT JOIN FCT_AVAIL_AMENITIES FPA
+    ON A.DIM_PROPERTY_SPACE_AVAILABILITY_SKEY = FPA.DIM_PROPERTY_SPACE_AVAILABILITY_SKEY
+LEFT JOIN FCT_MEASUREMENT FPM
+    ON A.DIM_PROPERTY_SPACE_AVAILABILITY_SKEY = FPM.DIM_PROPERTY_SPACE_AVAILABILITY_SKEY
+LEFT JOIN UAT_APAC_EDPDM_DB.DATA.DIM_COUNTRY DC
+    ON A.DIM_COUNTRY_SKEY = DC.DIM_COUNTRY_SKEY
+LEFT JOIN UAT_APAC_EDPDM_DB.DATA.dim_ref_lookup_item drli_p_c
+    ON drli_p_c.ref_lookup_item_skey = D.property_class_type_skey
+   AND drli_p_c.dim_country_skey = 103
+   AND drli_p_c.ref_lookup_item_field_category_skey = 5510017
+WHERE A.transaction_f <> 'D'
+  AND A.DIM_COUNTRY_SKEY IN (14, 159)
+  AND COALESCE(DSA.MIQ_RECORD_HIDE_F, 'N') <> 'Y'
+  AND D.miq_record_hide_f::text <> 'Y'::text
+  AND D.vas_record_hide_f::text = 'N'::TEXT
+  AND D.edp_match_verified_f::text IN ('Y', 'P', 'C', 'F')
+  AND D.EDP_PROPERTY_BUILDING_SKEY IN (SELECT DISTINCT PROPERTY_ID FROM UAT_PACIFICDM_DB.ATLAS.VW_MIQ_UAT_PROPERTY)  
+  )
+
+  SELECT 
+    PROPERTY_SPACE_AVAILABILITY_SKEY,
+    PROPERTY_BUILDING_SKEY,
+  	ADDRESS,
+	FLOOR_SKEY,
+	SUITE_SKEY,
+	AMENITY_TYPE,
+	RATE_TYPE_DESC,
+	ASKING_RENT_UOM,
+	ASKING_RENT,
+	ASKING_RENT_PSQM,
+	ASKING_RENT_YEARLY_TOTAL_UOM,
+	AVAILABILITY_ID,
+	SPACE_AVAILABILITY_STATUS,
+	AVAILABILITY_TYPE,
+	POSSESSION,
+	MIN_TERM,
+	MAX_TERM,
+	CAR_PARKING_COMMENTS,
+	CBD_PRECINCT,
+	CITY,
+	CONTACT_ID,
+	COMPANY_ID,
+	CONFIDENTIALITY,
+	COUNTRY,
+	CLEANING_RATE,
+	CLEANING_RATE_UOM,
+	CREATED_BY,
+	CREATED_ON,
+	DATE_LISTED,
+	DATE_AVAILABLE,
+	DISPLAY_TEXT,
+	DIGITAL_TYPE,
+	DISTRICT,
+	DIVISION,
+	EMAIL,
+	ASPECT,
+	SPACE_FITOUT_CATEGORY,
+	FIT_OUT_NOTES,
+	AVAILABILITY_NOTES,
+	LISTING_NOTES_INTERNAL,
+	FLOOR_NUMBER,
+	SPACE_FLOOR_SIZE,
+	GRADE,
+	SPACE_RENTAL_TYPE,
+	LISTING_REP,
+	PARTY_INDIVIDUAL_DISPLAY_NAME,
+	NAME_CONTACT,
+	LEVEL_DESCRIPTION,
+	MARKET,
+	MAX_CONTIGUOUS_SPACE,
+	MAX_CONTIGUOUS_SPACE_UOM,
+	MIN_DIVISIBLE_SPACE,
+	MIN_DIVISIBLE_SPACE_UOM,
+	NAME_COMPANY,
+	NUMBER_PARKING_SPACE_AVAILABLE,
+	OPEX_PSQM,
+	OUTGOINGS_UOM,
+	OPERATING_EXPENSE_AMOUNT,
+	OPERATING_EXPENSE_AMOUNT_UOM,
+	PARKING_COST,
+	PARKING_COST_UOM,
+	MOBILE_PHONE,
+	POST_CODE,
+	PROPERTY_ID,
+	PROPERTY_NAME,
+	YEAR_BUILT,
+	ROLE,
+	ROLE_ID,
+	LOCATION_ID,
+    LOCATION_NAME,
+	FIRST_NAME,
+	LAST_NAME,
+	SOURCE_APPLICATION,
+	AVAILABLE_SPACE,
+	SPACE_SIZE_UOM,
+	SPACE_USAGE_SUBTYPE,
+	PROPERTY_TYPE,
+	STATE,
+	STREET_NAME,
+	IS_LEVEL_SUBDIVISIBLE,
+	SUBLEASE_EXPIRATION,
+	SUB_MARKET,
+	SUBURB,
+	SUITE_NUMBER,
+	TYPE,
+	VALUE,
+	VALUE_UOM,
+	SOURCE_MODIFIED_BY,
+	SOURCE_MODIFIED_TS,
+	CREATE_DATE,
+	CASE WHEN lower(URL) ilike '%inspace%' THEN NULL ELSE URL END URL,
+	FLOOR_PLAN_URL
+  FROM PRE_URL_PARSED 
+  ;
+create or replace view VW_PACIFIC_UAT_PROPERTY_MEDIA(
+	PROPERTY_ID,
+	FILE_NAME,
+	CAPTION,
+	PROPERTY_TYPE,
+	CATEGORY,
+	ATTACHMENT_TYPE,
+	FILE_TYPE,
+	MEDIA_PATH,
+	PUBLISH,
+	IS_PRIMARY
+) as
+SELECT
+
+    DPB.EDP_PROPERTY_BUILDING_SKEY AS PROPERTY_ID,
+
+    FPMI.MEDIA_NAME AS FILE_NAME,
+
+    FPMI.MEDIA_CAPTION AS CAPTION,
+
+    FPMI.PROPERTY_USAGE_TYPE_DESC AS PROPERTY_TYPE,
+
+    FPMI.MEDIA_CONTENT_TYPE_DESC AS CATEGORY,
+
+    FPMI.MEDIA_TYPE_DESC AS ATTACHMENT_TYPE,
+
+    -- Extract file extension from MEDIA_PATH
+
+    LOWER(
+
+        SPLIT_PART(
+
+            SPLIT_PART(FPMI.MEDIA_PATH, '?', 1),
+
+            '.',
+
+            -1
+
+        )
+
+    ) AS FILE_TYPE,
+
+    FPMI.MEDIA_PATH AS MEDIA_PATH,
+
+    FPMI.PUBLISH_IMAGE_F AS PUBLISH,
+
+    FPMI.PRIMARY_IMAGE_F AS IS_PRIMARY
+
+FROM UAT_APAC_EDPDM_DB.DATA.FACT_PROPERTY_MEDIA_INFORMATION FPMI
+
+LEFT JOIN UAT_APAC_EDPDM_DB.DATA.DIM_PROPERTY_BUILDING DPB
+
+    ON FPMI.DIM_PROPERTY_BUILDING_SKEY =
+
+       DPB.DIM_PROPERTY_BUILDING_SKEY
+
+    AND DPB.TRANSACTION_F IS DISTINCT FROM 'D'
+
+WHERE FPMI.TRANSACTION_F <> 'D'
+
+ORDER BY
+
+    FPMI.DIM_PROPERTY_BUILDING_SKEY,
+
+    CASE
+
+        WHEN FPMI.PRIMARY_IMAGE_F = 'Y' THEN '1'
+
+        ELSE '2'
+
+    END,
+
+    FPMI.MEDIA_PATH;
+create or replace view VW_PACIFIC_UAT_AVAILABILITY_MEDIA(
+	PROPERTY_ID,
+	AVAILABILITY_ID,
+	FILE_NAME,
+	CAPTION,
+	ATTACHMENT_TYPE,
+	CATEGORY,
+	FILE_TYPE,
+	MEDIA_PATH,
+	PUBLISH,
+	IS_PRIMARY
+) as
+
+select DISTINCT
+DPB.EDP_PROPERTY_BUILDING_SKEY AS PROPERTY_ID,
+DSA.EDP_PROPERTY_SPACE_AVAILABILITY_SKEY as AVAILABILITY_ID,
+fpmi.MEDIA_NAME as File_Name,
+fpmi.MEDIA_CAPTION as Caption,
+fpmi.MEDIA_TYPE_DESC as Attachment_Type,
+fpmi.MEDIA_CONTENT_TYPE_DESC as Category,
+LOWER(
+
+        SPLIT_PART(
+
+            SPLIT_PART(FPMI.MEDIA_PATH, '?', 1),
+
+            '.',
+
+            -1
+
+        )
+
+    ) AS FILE_TYPE,
+fpmi.MEDIA_PATH AS MEDIA_PATH,
+fpmi.PUBLISH_IMAGE_F as PUBLISH,
+fpmi.PRIMARY_IMAGE_F as IS_PRIMARY 
+from UAT_APAC_EDPDM_DB.DATA.FACT_PROPERTY_SPACE_AVAILABILITY FSA    
+    INNER JOIN UAT_APAC_EDPDM_DB.DATA.DIM_PROPERTY_BUILDING  DPB ON FSA.DIM_PROPERTY_BUILDING_SKEY = DPB.DIM_PROPERTY_BUILDING_SKEY AND FSA.transaction_f is distinct from 'D' 
+	INNER JOIN UAT_APAC_EDPDM_DB.DATA.DIM_PROPERTY_SPACE_AVAILABILITY DSA ON DSA.DIM_PROPERTY_SPACE_AVAILABILITY_SKEY = FSA.DIM_PROPERTY_SPACE_AVAILABILITY_SKEY 
+	AND DSA.transaction_f is distinct from 'D' and DSA.MIQ_RECORD_HIDE_F ='N'
+	JOIN UAT_APAC_EDPDM_DB.DATA.FACT_PROPERTY_AVAILABILITY_MEDIA_INFORMATION fpmi ON FSA.DIM_PROPERTY_SPACE_AVAILABILITY_SKEY = fpmi.DIM_PROPERTY_SPACE_AVAILABILITY_SKEY 
+	and fpmi.transaction_f is distinct from 'D' 
+--WHERE  DSA.EDP_PROPERTY_SPACE_AVAILABILITY_SKEY IN (195333703,195334956,195334957)
+;
